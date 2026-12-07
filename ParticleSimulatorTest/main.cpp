@@ -19,10 +19,13 @@
 struct Particle {
 	float x, y;
 	float radius;
+	float vx, vy = 0.0f;
+	float startDelay = 0.0f;
+	float elapsedTime = 0.0f;
 };
 
-class ParticleSystem
-{public:
+class ParticleSystem{
+public:
 
 	std::vector<Particle> particles = {
 
@@ -34,11 +37,26 @@ class ParticleSystem
 		{800, 400, 150},
 		{50, 50, 10},
 		{120, 80, 15},
-		{200, 120, 8}
+		{200, 120, 8} };
+
+
+	void physic()
+	{
+		for (Particle& particle : particles)
+		{
+			particle.vy += 0.1f; // Gravity
+			particle.y += particle.vy;
+		}
+		
+
 
 	};
 
+
+
 };
+
+
 
 static ParticleSystem particleSystem;
 
@@ -48,15 +66,44 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 	switch (uMsg)
 	{
+
+
+	case WM_CREATE:
+	{
+		SetTimer(hwnd, 1, 16, nullptr);
+		OutputDebugStringW(L"Timer tick\n");
+		return 0;
+	}
+
+	case WM_TIMER:
+	{
+		particleSystem.physic();
+		InvalidateRect(hwnd, nullptr, false);
+		return 0;
+	}
+
+
+
 	case WM_PAINT:
 	{
 		PAINTSTRUCT ps;
 		HDC hdc = BeginPaint(hwnd, &ps);
-		HBRUSH hBrush = CreateSolidBrush(RGB(255, 0, 0));
+		FillRect(hdc, &ps.rcPaint, (HBRUSH)(COLOR_WINDOW + 5));
+		HBRUSH hBrush = CreateSolidBrush(RGB(90, 0, 180));
+		HBRUSH middleBrush = CreateSolidBrush(RGB(0, 100, 255));
+		HBRUSH innerBrush = CreateSolidBrush(RGB(120, 230, 255));
+
 		SelectObject(hdc, hBrush);
 
 		for (const Particle& particle : particleSystem.particles) {
-			Ellipse(hdc, particle.x - particle.radius, particle.y - particle.radius, particle.x + particle.radius, particle.y + particle.radius);
+
+			Ellipse(hdc, particle.x - (particle.radius+25), particle.y - (particle.radius+25), particle.x + (particle.radius+25), particle.y + (particle.radius+25));
+
+			SelectObject(hdc, middleBrush);
+			Ellipse(hdc, particle.x - (particle.radius+15), particle.y - (particle.radius+15), particle.x + (particle.radius+15), particle.y + (particle.radius+15));
+
+			SelectObject(hdc, innerBrush);
+			Ellipse(hdc, particle.x - (particle.radius+5), particle.y - (particle.radius+5), particle.x + (particle.radius+5), particle.y + (particle.radius+5));
 		}
 
 		

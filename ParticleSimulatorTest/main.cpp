@@ -1,6 +1,8 @@
 #include <iostream>
 #include <Windows.h>
 #include <vector>
+#include <random>
+#include <chrono>
 /*UINT      cbSize;
   UINT      style;
   WNDPROC   lpfnWndProc;
@@ -15,13 +17,16 @@
   HICON     hIconSm;*/
 
 
+static std::random_device random;
+static std::mt19937 generator(random());
+static std::uniform_real_distribution<float> delay(0.0f, 6.0f);
+
 
 struct Particle {
 	float x, y;
 	float radius;
 	float vx, vy = 0.0f;
-	float startDelay = 0.0f;
-	float elapsedTime = 0.0f;
+
 };
 
 class ParticleSystem{
@@ -42,15 +47,64 @@ public:
 
 	void physic()
 	{
+
 		for (Particle& particle : particles)
 		{
+			
 			particle.vy += 0.1f; // Gravity
 			particle.y += particle.vy;
+
+
+
+
 		}
 		
 
 
 	};
+
+	std::chrono::steady_clock::time_point lastTime = std::chrono::steady_clock::now();
+
+	void Time()
+	{
+		auto currentTime = std::chrono::steady_clock::now();
+
+		float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();  
+
+		lastTime = currentTime;
+
+	};
+
+	void RandomParticleGenerator()
+	{
+
+		std::random_device rd;
+		std::mt19937 gen(rd());
+		std::uniform_int_distribution<> pcount(8, 30);
+
+		int particleCount = pcount(gen);
+		
+		for (int i = 0; i < particleCount; i++)
+		{
+
+			std::random_device rd;
+			std::mt19937 gen(rd());
+			std::uniform_int_distribution<> xPos(0, 1280);
+			std::uniform_int_distribution <> yPos(0, 720);
+			std::uniform_int_distribution<> radius(5, 20);
+
+			Particle newParticle;
+
+			newParticle.x = xPos(gen);
+			newParticle.y = yPos(gen);
+			newParticle.radius = radius(gen);
+
+			ParticleSystem::particles.push_back(newParticle);
+
+		};
+
+
+	}
 
 
 
@@ -71,6 +125,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	case WM_CREATE:
 	{
 		SetTimer(hwnd, 1, 16, nullptr);
+		particleSystem.RandomParticleGenerator();
 		OutputDebugStringW(L"Timer tick\n");
 		return 0;
 	}
@@ -111,6 +166,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 
 		DeleteObject(hBrush);
+		DeleteObject(middleBrush);
+		DeleteObject(innerBrush);
 		EndPaint(hwnd, &ps);
 		return 0;
 	}

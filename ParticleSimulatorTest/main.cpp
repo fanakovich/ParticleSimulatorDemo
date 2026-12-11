@@ -54,14 +54,56 @@ public:
 			particle.vy += 0.1f; // Gravity
 			particle.y += particle.vy;
 
-
+			UpdateCollision();
 
 
 		}
 		
+	};
+
+
+	void UpdateCollision()
+	{
+
+		for (size_t i = 0; i < particles.size(); i++)
+		{
+			for (size_t j = i + 1; j < particles.size(); j++)
+			{
+				Particle& p1 = particles[i];
+				Particle& p2 = particles[j];
+
+				float radiusSum = p1.radius + p2.radius;
+
+				float distanceX = p1.x - p2.x;
+				float distanceY = p1.y - p2.y;
+
+				float distance = std::sqrt((distanceX * distanceX) + (distanceY * distanceY)); // По теореме Пифагора 
+
+				float nx = distanceX / distance;
+				float ny = distanceY / distance;
+
+				float overlap = radiusSum - distance;
+
+				if (distance < radiusSum)
+				{
+
+					p1.x -= nx * (overlap / 2);
+					p1.y -= ny * (overlap / 2);
+
+					p2.x += nx * (overlap / 2);
+					p2.y += ny * (overlap / 2);
+
+
+
+				}
+
+			}
+		}
 
 
 	};
+
+
 
 	std::chrono::steady_clock::time_point lastTime = std::chrono::steady_clock::now();
 
@@ -125,7 +167,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	case WM_CREATE:
 	{
 		SetTimer(hwnd, 1, 16, nullptr);
-		particleSystem.RandomParticleGenerator();
+		particleSystem.RandomParticleGenerator(); // тут по таймеру сделать
 		OutputDebugStringW(L"Timer tick\n");
 		return 0;
 	}

@@ -3,6 +3,7 @@
 #include <vector>
 #include <random>
 #include <chrono>
+#include <cmath>
 /*UINT      cbSize;
   UINT      style;
   WNDPROC   lpfnWndProc;
@@ -23,10 +24,11 @@ static std::uniform_real_distribution<float> delay(0.0f, 6.0f);
 
 
 struct Particle {
-	float x, y;
-	float radius;
-	float vx, vy = 0.0f;
-
+	float x, y; // координаты положения 
+	float radius; // радиус
+	float vx, vy = 0.0f; // скорость
+	float m = 0.2f; // масса
+	float delayTOfall = 0.0f;
 };
 
 class ParticleSystem{
@@ -48,11 +50,18 @@ public:
 	void physic()
 	{
 
+
 		for (Particle& particle : particles)
 		{
-			
-			particle.vy += 0.1f; // Gravity
-			particle.y += particle.vy;
+			float time = 0.0f;
+			time += Time();
+
+			if (time == particle.delayTOfall) // продолжить таймер
+			{
+
+				particle.vy += 0.1f; // Gravity
+				particle.y += particle.vy;
+			};
 
 			UpdateCollision();
 
@@ -62,44 +71,35 @@ public:
 	};
 
 
-	void UpdateCollision()
+	void UpdateCollision( )
 	{
+		Particle p1, p2;
 
-		for (size_t i = 0; i < particles.size(); i++)
+		float dx = p1.x - p2.x;
+		float dy = p1.y - p2.y;
+
+		float distance = std::sqrt(dx * dx + dy * dy);
+
+		if (distance == 0.0f || distance >= p1.radius + p2.radius) return; // защита 
+
+		float nx = dx / distance;
+		float ny = dy / distance; // расчёт в какую сторону лететь 
+
+		
+
+		if (distance <= p1.radius + p2.radius)
 		{
-			for (size_t j = i + 1; j < particles.size(); j++)
-			{
-				Particle& p1 = particles[i];
-				Particle& p2 = particles[j];
+			float overlap = (p1.radius + p2.radius) - distance; // выталкивание
+			float hoverlap = overlap / 2.0f; // выталкивание по полам
 
-				float radiusSum = p1.radius + p2.radius;
+			p1.x += nx * hoverlap; // например право +=
+				p2.x -= nx * hoverlap;
 
-				float distanceX = p1.x - p2.x;
-				float distanceY = p1.y - p2.y;
-
-				float distance = std::sqrt((distanceX * distanceX) + (distanceY * distanceY)); // По теореме Пифагора 
-
-				float nx = distanceX / distance;
-				float ny = distanceY / distance;
-
-				float overlap = radiusSum - distance;
-
-				if (distance < radiusSum)
-				{
-
-					p1.x -= nx * (overlap / 2);
-					p1.y -= ny * (overlap / 2);
-
-					p2.x += nx * (overlap / 2);
-					p2.y += ny * (overlap / 2);
-
-
-
-				}
-
-			}
-		}
-
+			p2.y += ny * hoverlap; // например лево -=
+				p2.y -= ny * hoverlap;
+		
+				// доделать дальше 
+		;}
 
 	};
 
@@ -107,13 +107,15 @@ public:
 
 	std::chrono::steady_clock::time_point lastTime = std::chrono::steady_clock::now();
 
-	void Time()
+	float Time()
 	{
 		auto currentTime = std::chrono::steady_clock::now();
 
 		float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();  
 
 		lastTime = currentTime;
+
+		return deltaTime;
 
 	};
 
@@ -122,7 +124,7 @@ public:
 
 		std::random_device rd;
 		std::mt19937 gen(rd());
-		std::uniform_int_distribution<> pcount(8, 30);
+		std::uniform_int_distribution<> pcount(80, 90);
 
 		int particleCount = pcount(gen);
 		
@@ -134,12 +136,16 @@ public:
 			std::uniform_int_distribution<> xPos(0, 1280);
 			std::uniform_int_distribution <> yPos(0, 720);
 			std::uniform_int_distribution<> radius(5, 20);
+			std::uniform_real_distribution<> m(0.1,0.5);
+			std::uniform_real_distribution<> delayTOfall(0.0, 6.0);
 
 			Particle newParticle;
 
 			newParticle.x = xPos(gen);
 			newParticle.y = yPos(gen);
 			newParticle.radius = radius(gen);
+			newParticle.m = m(gen); // добавленна масса
+			newParticle.delayTOfall = delayTOfall(gen); // добавленно кд падения 
 
 			ParticleSystem::particles.push_back(newParticle);
 
@@ -190,17 +196,18 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 		HBRUSH middleBrush = CreateSolidBrush(RGB(0, 100, 255));
 		HBRUSH innerBrush = CreateSolidBrush(RGB(120, 230, 255));
 
-		SelectObject(hdc, hBrush);
+		
 
 		for (const Particle& particle : particleSystem.particles) {
 
-			Ellipse(hdc, particle.x - (particle.radius+25), particle.y - (particle.radius+25), particle.x + (particle.radius+25), particle.y + (particle.radius+25));
-
 			SelectObject(hdc, middleBrush);
-			Ellipse(hdc, particle.x - (particle.radius+15), particle.y - (particle.radius+15), particle.x + (particle.radius+15), particle.y + (particle.radius+15));
-
+			Ellipse(hdc, particle.x - (particle.radius + 10), particle.y - (particle.radius + 10), particle.x + (particle.radius + 10), particle.y + (particle.radius + 10));
+			
 			SelectObject(hdc, innerBrush);
-			Ellipse(hdc, particle.x - (particle.radius+5), particle.y - (particle.radius+5), particle.x + (particle.radius+5), particle.y + (particle.radius+5));
+			Ellipse(hdc, particle.x - (particle.radius + 15), particle.y - (particle.radius + 15), particle.x + (particle.radius + 15), particle.y + (particle.radius + 15));
+			
+			SelectObject(hdc, hBrush);
+			Ellipse(hdc, particle.x - (particle.radius + 5), particle.y - (particle.radius + 5), particle.x + (particle.radius + 5), particle.y + (particle.radius + 5));
 		}
 
 		

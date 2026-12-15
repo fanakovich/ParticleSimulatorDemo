@@ -18,17 +18,18 @@
   HICON     hIconSm;*/
 
 
-static std::random_device random;
-static std::mt19937 generator(random());
-static std::uniform_real_distribution<float> delay(0.0f, 6.0f);
+
 
 
 struct Particle {
 	float x, y; // координаты положения 
 	float radius; // радиус
-	float vx, vy = 0.0f; // скорость
+	float vy = 0.0f; // скорость
+	float vx = 0.0f;
 	float m = 0.2f; // масса
-	float delayTOfall = 0.0f;
+	float delayTOfall = 2.0f; // кд падения
+	bool isReady = false; // готов уже падать или нет
+	float delayTOgeneration = 0.0f; // кд появления новых 
 };
 
 class ParticleSystem{
@@ -47,23 +48,35 @@ public:
 		{200, 120, 8} };
 
 
-	void physic()
-	{
+	float elapsedTime = 0.0f;
 
+	void Physic()
+	{
+		
+		
+		
 
 		for (Particle& particle : particles)
 		{
-			float time = 0.0f;
-			time += Time();
-
-			if (time == particle.delayTOfall) // продолжить таймер
+			
+			if (!particle.isReady)
 			{
+				elapsedTime += deltaTime();
+			}
 
+			if (elapsedTime >= particle.delayTOfall)
+			{
+				particle.isReady = true;
+			}
+		
+			if (particle.isReady)
+			{
 				particle.vy += 0.1f; // Gravity
 				particle.y += particle.vy;
-			};
+				UpdateCollision();	
+			}
 
-			UpdateCollision();
+			
 
 
 		}
@@ -73,33 +86,43 @@ public:
 
 	void UpdateCollision( )
 	{
-		Particle p1, p2;
 
-		float dx = p1.x - p2.x;
-		float dy = p1.y - p2.y;
-
-		float distance = std::sqrt(dx * dx + dy * dy);
-
-		if (distance == 0.0f || distance >= p1.radius + p2.radius) return; // защита 
-
-		float nx = dx / distance;
-		float ny = dy / distance; // расчёт в какую сторону лететь 
-
-		
-
-		if (distance <= p1.radius + p2.radius)
+		for (size_t i = 0; i < particles.size(); i++)
 		{
-			float overlap = (p1.radius + p2.radius) - distance; // выталкивание
-			float hoverlap = overlap / 2.0f; // выталкивание по полам
+			for (size_t j = 0; j < particles.size(); j++)
+			{
 
-			p1.x += nx * hoverlap; // например право +=
-				p2.x -= nx * hoverlap;
+				Particle& p1 = particles[i];
+				Particle& p2 = particles[j];
 
-			p2.y += ny * hoverlap; // например лево -=
-				p2.y -= ny * hoverlap;
-		
-				// доделать дальше 
-		;}
+				float dx = p1.x - p2.x;
+				float dy = p1.y - p2.y;
+
+				float distance = std::sqrt(dx * dx + dy * dy);
+
+				if (distance == 0.0f || distance >= p1.radius + p2.radius) continue; // защита 
+
+				float nx = dx / distance;
+				float ny = dy / distance; // расчёт в какую сторону лететь 
+
+
+
+				if (distance <= p1.radius + p2.radius)
+				{
+					float overlap = (p1.radius + p2.radius) - distance; // выталкивание
+					float hoverlap = overlap / 2.0f; // выталкивание по полам
+
+					p1.x += nx * hoverlap; // например право +=
+					p1.y += ny * hoverlap;
+
+					p2.x -= nx * hoverlap; // например лево -=
+					p2.y -= ny * hoverlap;
+
+					// доделать дальше 
+					
+				}
+			}
+		}
 
 	};
 
@@ -107,7 +130,7 @@ public:
 
 	std::chrono::steady_clock::time_point lastTime = std::chrono::steady_clock::now();
 
-	float Time()
+	float deltaTime()
 	{
 		auto currentTime = std::chrono::steady_clock::now();
 
@@ -131,13 +154,11 @@ public:
 		for (int i = 0; i < particleCount; i++)
 		{
 
-			std::random_device rd;
-			std::mt19937 gen(rd());
 			std::uniform_int_distribution<> xPos(0, 1280);
 			std::uniform_int_distribution <> yPos(0, 720);
 			std::uniform_int_distribution<> radius(5, 20);
 			std::uniform_real_distribution<> m(0.1,0.5);
-			std::uniform_real_distribution<> delayTOfall(0.0, 6.0);
+			std::uniform_real_distribution<> delayTOfall(0.0, 3.0);
 
 			Particle newParticle;
 
@@ -180,7 +201,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 	case WM_TIMER:
 	{
-		particleSystem.physic();
+		particleSystem.Physic();
 		InvalidateRect(hwnd, nullptr, false);
 		return 0;
 	}

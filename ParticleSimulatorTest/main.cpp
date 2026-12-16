@@ -53,17 +53,13 @@ public:
 	void Physic()
 	{
 		
-		
+		float dt = deltaTime();
+		elapsedTime += dt;
 		
 
 		for (Particle& particle : particles)
 		{
 			
-			if (!particle.isReady)
-			{
-				elapsedTime += deltaTime();
-			}
-
 			if (elapsedTime >= particle.delayTOfall)
 			{
 				particle.isReady = true;
@@ -73,15 +69,66 @@ public:
 			{
 				particle.vy += 0.1f; // Gravity
 				particle.y += particle.vy;
-				UpdateCollision();	
+				particle.x += particle.vx;
+					
 			}
 
 			
 
 
 		}
-		
+
+		for (int step = 0; step < 4; step++)
+		{
+
+			Block();
+			UpdateCollision();
+		}
 	};
+
+
+	void Block()
+	{
+		for (size_t i = 0; i < particles.size(); i++)
+		{
+			
+			Particle& p = particles[i];
+
+			float bounce = 1.0f;
+
+			if (p.y + p.radius >= 720)
+			{
+				p.y = 720 - p.radius;
+				p.vy = -p.vy * bounce;
+			}
+
+			if (p.y - p.radius <= 0 && p.vy < 0)
+			{
+				p.y = p.radius;
+				p.vy = -p.vy * bounce;
+			}
+
+			if (p.x - p.radius <= 0 && p.vx <0)
+			{
+				p.x = p.radius;
+				p.vx = -p.vx * bounce;
+			}
+
+			if (p.x + p.radius >= 1280)
+			{
+				p.x = 1280 - p.radius;
+				p.vx = -p.vx * bounce;
+			}
+			
+		}
+
+
+
+
+
+	};
+
+
 
 
 	void UpdateCollision( )
@@ -89,14 +136,16 @@ public:
 
 		for (size_t i = 0; i < particles.size(); i++)
 		{
-			for (size_t j = 0; j < particles.size(); j++)
+			for (size_t j = i+1; j < particles.size(); j++)
 			{
 
 				Particle& p1 = particles[i];
 				Particle& p2 = particles[j];
 
-				float dx = p1.x - p2.x;
-				float dy = p1.y - p2.y;
+				if (!p1.isReady || !p2.isReady) continue;
+
+				float dx = p2.x - p1.x;
+				float dy = p2.y - p1.y;
 
 				float distance = std::sqrt(dx * dx + dy * dy);
 
@@ -112,13 +161,29 @@ public:
 					float overlap = (p1.radius + p2.radius) - distance; // выталкивание
 					float hoverlap = overlap / 2.0f; // выталкивание по полам
 
-					p1.x += nx * hoverlap; // например право +=
-					p1.y += ny * hoverlap;
+					p1.x -= nx * hoverlap; // например право +=
+					p1.y -= ny * hoverlap;
 
-					p2.x -= nx * hoverlap; // например лево -=
-					p2.y -= ny * hoverlap;
+					p2.x += nx * hoverlap; // например лево -=
+					p2.y += ny * hoverlap;
 
-					// доделать дальше 
+					float rvx = p2.vx - p1.vx;
+					float rvy = p2.vy - p1.vy;
+
+					float VNormal = rvx * nx + rvy * ny;
+
+					if (VNormal > 0.0f) continue;
+
+					float impulse = -(1 + 0.8f) * VNormal / ((1 / p1.m) + (1 / p2.m));
+
+					float impulseX = impulse * nx;
+					float impulseY = impulse * ny;
+
+					p1.vx -= impulseX / p1.m;
+					p1.vy -= impulseY / p1.m;
+
+					p2.vx += impulseX / p2.m;
+					p2.vy += impulseY / p2.m;
 					
 				}
 			}
@@ -147,7 +212,7 @@ public:
 
 		std::random_device rd;
 		std::mt19937 gen(rd());
-		std::uniform_int_distribution<> pcount(80, 90);
+		std::uniform_int_distribution<> pcount(5, 20);
 
 		int particleCount = pcount(gen);
 		
@@ -216,19 +281,24 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 		HBRUSH hBrush = CreateSolidBrush(RGB(90, 0, 180));
 		HBRUSH middleBrush = CreateSolidBrush(RGB(0, 100, 255));
 		HBRUSH innerBrush = CreateSolidBrush(RGB(120, 230, 255));
+		HPEN hPen = CreatePen(PS_SOLID, 2, RGB(120, 230, 255));
+		HPEN oldPen = (HPEN)SelectObject(hdc, hPen);
 
-		
+
+		MoveToEx(hdc, 0, 720, nullptr);
+		LineTo(hdc, 1280, 720);
+
+		SelectObject(hdc, oldPen);
+		DeleteObject(hPen);
 
 		for (const Particle& particle : particleSystem.particles) {
 
-			SelectObject(hdc, middleBrush);
-			Ellipse(hdc, particle.x - (particle.radius + 10), particle.y - (particle.radius + 10), particle.x + (particle.radius + 10), particle.y + (particle.radius + 10));
 			
-			SelectObject(hdc, innerBrush);
-			Ellipse(hdc, particle.x - (particle.radius + 15), particle.y - (particle.radius + 15), particle.x + (particle.radius + 15), particle.y + (particle.radius + 15));
+			
+			
 			
 			SelectObject(hdc, hBrush);
-			Ellipse(hdc, particle.x - (particle.radius + 5), particle.y - (particle.radius + 5), particle.x + (particle.radius + 5), particle.y + (particle.radius + 5));
+			Ellipse(hdc, particle.x - (particle.radius), particle.y - (particle.radius), particle.x + (particle.radius), particle.y + (particle.radius));
 		}
 
 		
